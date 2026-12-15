@@ -1,11 +1,20 @@
 import './app.css';
 import './features/dice/dice.css';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { DiceComponent } from './features/dice/diceComponent';
 import { DiceEngine } from './features/dice/diceEngine';
-import { applyMove, cellOf, createGame, legalMoves, pickStarter, roll, stopGame } from './engine';
+import { applyMove, cellOf, createGame, legalMoves, roll, stopGame } from './engine';
 import { chooseComputerMove } from './engine/computerPlayer';
 import { renderBoard } from './ui/boardView';
 import { getOnlyLegalMove } from './ui/forcedMove';
+import {
+  createStarterDraw,
+  getActiveStarterColor,
+  getClockwisePlayerOrder,
+  recordStarterRoll,
+  type StarterDraw,
+} from './ui/starterDraw';
 import { TURN_ORDER, type Color, type GameEvent, type GameState, type Move } from './engine/types';
 import type { Cell } from './engine/board';
 import {
@@ -34,7 +43,7 @@ const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('Élément #app introuvable.');
 const diceEngine = new DiceEngine();
 
-type Screen = 'home' | 'setup' | 'game' | 'rules' | 'victory' | 'settings';
+type Screen = 'home' | 'setup' | 'starter' | 'game' | 'rules' | 'victory' | 'settings' | 'privacy';
 let screen: Screen = 'home';
 let previousScreen: Screen = 'home';
 let selectedColors: Color[] = [...TURN_ORDER];
@@ -60,6 +69,8 @@ let saveNotice = startupSave.status === 'invalid' || startupSave.status === 'una
     ? `La partie terminée n’a pas pu être supprimée : ${finishedStartupSaveCleanup.message}`
     : '';
 let game: GameState | null = null;
+let starterDraw: StarterDraw | null = null;
+let starterDieValue: number | null = null;
 let lastDie: number | null = null;
 let lastMessage = '';
 let rolling = false;
@@ -119,10 +130,12 @@ function renderHome(): string {
     <div class="home-actions">
       ${saveAvailable ? '<button class="home-action home-resume" data-action="resume-game">Reprendre la partie</button>' : ''}
       <button class="home-action" data-action="setup">Jouer</button>
-      <button class="home-action home-action-secondary" data-action="rules">Règles du jeu</button>
       <button class="home-action home-action-tertiary" data-action="settings">Réglages</button>
       ${saveNotice ? `<p class="storage-notice" role="status">${escapeHtml(saveNotice)}</p>` : ''}
-      <p class="home-tagline">Le plaisir du jeu, la fierté de nos couleurs.</p>
+      <div class="home-footer">
+        <p class="home-tagline">Le plaisir du jeu, la fierté de nos couleurs.</p>
+        <button class="home-rules-link" data-action="rules">Règles du jeu</button>
+      </div>
     </div>
   </div>`;
 }
@@ -159,7 +172,7 @@ function renderSetup(): string {
   return `<div class="app-shell setup-page">
     <button class="back-pill" data-action="home">Retour</button>
     <h1 class="screen-heading">Qui joue ?</h1>
-    <p class="screen-copy">Choisis les couleurs. À partir de 2 places, tu peux compléter avec des bots.</p>
+    <p class="screen-copy">Choisis les couleurs et les participants. Le tirage du premier joueur se fera ensuite au dé.</p>
     <div class="mode-options" aria-label="Mode de jeu">
       <button class="mode-option${gameMode === 'local' ? ' is-selected' : ''}" data-mode="local" aria-pressed="${gameMode === 'local'}">
         Même téléphone
@@ -173,9 +186,97 @@ function renderSetup(): string {
     <p class="selected-count" aria-live="polite">${count} places · ${participants}</p>
     <div class="setup-bottom">
       <button class="start-button" data-action="start-game" ${count < 2 || humanCount < 1 ? 'disabled' : ''}>
-        Commencer la partie
+        Commencer le tirage
       </button>
     </div>
+  </div>`;
+}
+
+function activeStarterColor(): Color | null {
+  return starterDraw ? getActiveStarterColor(starterDraw) : null;
+}
+
+function renderStarterPlayers(): string {
+  const draw = starterDraw;
+  if (!draw) throw new Error('Le tirage de départ est absent.');
+  const firstRound = draw.rounds[0];
+  const currentRound = draw.rounds[draw.rounds.length - 1];
+  if (!firstRound || !currentRound) throw new Error('Le tirage de départ ne contient aucun tour.');
+  const activeColor = getActiveStarterColor(draw);
+  const orderedPlayers = draw.winner
+    ? getClockwisePlayerOrder(firstRound.colors, draw.winner)
+    : firstRound.colors;
+
+  return orderedPlayers.map((color) => {
+    const scores = draw.rounds.flatMap((round) => {
+      const score = round.results[color];
+      return score === undefined ? [] : [score];
+    });
+    const isInCurrentRound = currentRound.colors.includes(color);
+    let status = 'En attente';
+    if (draw.winner === color) {
+      status = 'Commence';
+    } else if (currentRound.results[color] !== undefined) {
+      status = draw.rounds.length > 1 ? 'Relancé' : 'Lancé';
+    } else if (isInCurrentRound && color === activeColor) {
+      status = draw.rounds.length > 1 ? 'À relancer' : 'À lancer';
+    } else if (!isInCurrentRound && draw.rounds.length > 1) {
+      status = 'Terminé';
+    }
+    const scoreText = scores.length
+      ? scores.map((score, index) => `${index === 0 ? 'Lancé' : 'Relance'} : ${score}`).join(' · ')
+      : 'Aucun lancer';
+    const isBot = gameMode === 'computer' && !humanColors.includes(color);
+    return `<article class="starter-player${color === activeColor ? ' is-active' : ''}${draw.winner === color ? ' is-winner' : ''}"
+        style="${colorStyle(color)}">
+      <span class="starter-player-dot" aria-hidden="true"></span>
+      <span class="starter-player-info">
+        <strong>${COLOR_NAMES[color]} <small class="${isBot ? 'is-bot' : 'is-human'}">${isBot ? 'BOT' : 'HUMAIN'}</small></strong>
+        <span>${scoreText}</span>
+      </span>
+      <span class="starter-player-status">${status}</span>
+    </article>`;
+  }).join('');
+}
+
+function renderStarter(): string {
+  if (!starterDraw) throw new Error('Le tirage de départ est absent.');
+  const activeColor = activeStarterColor();
+  const winner = starterDraw.winner;
+  const currentRound = starterDraw.rounds[starterDraw.rounds.length - 1];
+  if (!currentRound) throw new Error('Le tirage de départ ne contient aucun tour.');
+
+  const prompt = winner
+    ? `${COLOR_NAMES[winner]} a obtenu le meilleur résultat et commence.`
+    : currentRound.colors.length < starterDraw.rounds[0].colors.length
+      ? `Égalité : ${currentRound.colors.map((color) => COLOR_NAMES[color]).join(' et ')} relancent. À ${activeColor ? COLOR_NAMES[activeColor] : 'un joueur'} de lancer.`
+      : `À ${activeColor ? COLOR_NAMES[activeColor] : 'un joueur'} de lancer le dé.`;
+  const order = winner
+    ? getClockwisePlayerOrder(starterDraw.rounds[0].colors, winner)
+        .map((color) => COLOR_NAMES[color])
+        .join(' → ')
+    : '';
+  const finalWinnerRoll = winner ? currentRound.results[winner] : undefined;
+  const title = rolling
+    ? 'Le dé tourne…'
+    : winner
+      ? 'Tirage terminé'
+      : `Lancer pour ${activeColor ? COLOR_NAMES[activeColor] : 'le joueur suivant'}`;
+  const description = rolling
+    ? `Résultat en cours pour ${activeColor ? COLOR_NAMES[activeColor] : 'le joueur'}.`
+    : winner
+      ? `Touchez « Commencer la partie » pour jouer.`
+      : `Touchez le dé pour lancer pour ${activeColor ? COLOR_NAMES[activeColor] : 'la couleur indiquée'}.`;
+
+  return `<div class="app-shell starter-page">
+    <button class="back-pill" data-action="back-to-setup" ${rolling ? 'disabled' : ''}>Modifier les joueurs</button>
+    <h1 class="screen-heading">Tirage au sort</h1>
+    <p class="screen-copy starter-copy">Chaque couleur lance à son tour. Touchez le dé pour lancer pour la couleur indiquée. Le meilleur résultat commence; en cas d’égalité, les couleurs à égalité relancent.</p>
+    <p class="starter-prompt" aria-live="polite">${prompt}${winner && finalWinnerRoll !== undefined ? ` Résultat : ${finalWinnerRoll}.` : ''}</p>
+    <div class="starter-player-list" aria-label="Résultats du tirage">${renderStarterPlayers()}</div>
+    ${winner ? `<p class="starter-order">Sens horaire : ${order}</p>` : ''}
+    ${renderRollPanel(title, description)}
+    ${winner ? '<button class="start-button" data-action="begin-game">Commencer la partie</button>' : ''}
   </div>`;
 }
 
@@ -196,6 +297,10 @@ function renderSettings(): string {
         <span><strong>Animations</strong><small>Dé et déplacement des pions</small></span>
         <span class="setting-state">${animationsEnabled ? 'Activées' : 'Désactivées'}</span>
       </button>
+      <button class="setting-row" data-action="privacy-policy">
+        <span><strong>Confidentialité</strong><small>Lire la politique de confidentialité</small></span>
+        <span class="setting-state">Ouvrir</span>
+      </button>
     </div>
     ${settingsNotice ? `<p class="storage-notice" role="status">${escapeHtml(settingsNotice)}</p>` : ''}
     ${saveNotice ? `<p class="storage-notice" role="status">${escapeHtml(saveNotice)}</p>` : ''}
@@ -203,14 +308,25 @@ function renderSettings(): string {
   </div>`;
 }
 
+function renderPrivacy(): string {
+  return `<div class="app-shell privacy-page">
+    <button class="back-pill" data-action="back">Retour aux réglages</button>
+    <h1 class="screen-heading">Politique de confidentialité</h1>
+    <iframe class="privacy-frame" src="/privacy-policy.html" title="Politique de confidentialité"></iframe>
+  </div>`;
+}
+
 function rollText(): string {
-  if (rolling) return 'Secoue, puis laisse retomber.';
+  if (rolling) return 'Le dé tourne…';
   if (moving) return 'Le pion se déplace.';
   if (computerThinking && isComputerTurn()) return 'L’ordinateur réfléchit à son prochain coup.';
   if (awaitingContinuation && game?.winner) {
     return `${COLOR_NAMES[game.winner]} a gagné. Continuer pour déterminer les places ?`;
   }
-  if (!game || lastDie === null) return lastMessage || 'Lance le dé pour commencer.';
+  if (game && lastDie === null) {
+    return lastMessage || `${COLOR_NAMES[game.current]} commence. Touchez le dé pour jouer.`;
+  }
+  if (!game) return lastMessage || 'Lance le dé pour commencer.';
   if (game.phase === 'move') {
     if (isComputerTurn()) {
       return lastDie === 6
@@ -225,20 +341,21 @@ function rollText(): string {
 }
 
 function rollTitle(): string {
-  if (rolling) return isComputerTurn() ? 'L’ordinateur lance le dé…' : 'Le dé roule…';
+  if (rolling) return isComputerTurn() ? 'L’ordinateur lance le dé…' : 'Le dé tourne…';
   if (moving) return 'Le pion avance…';
   if (computerThinking && isComputerTurn()) return 'L’ordinateur réfléchit…';
-  if (lastDie === null) return 'À toi de jouer';
+  if (lastDie === null) return 'La partie commence';
   const computerRolled = gameMode === 'computer' && lastMessage.startsWith('L’ordinateur :');
   return computerRolled ? `L’ordinateur a fait ${lastDie}` : `Tu as fait ${lastDie}`;
 }
 
-function renderRollPanel(): string {
+function renderRollPanel(title = rollTitle(), description = rollText()): string {
   return `<section class="roll-panel${rolling ? ' is-rolling' : ''}">
-    <div class="dice-control${lastDie === 6 ? ' is-six' : ''}" data-phase="idle"></div>
+    <div class="dice-control${lastDie === 6 ? ' is-six' : ''}" data-phase="idle"
+      data-animations="${animationsAllowed()}"></div>
     <div class="roll-copy" aria-live="polite">
-      <div class="roll-title">${rollTitle()}</div>
-      <div class="roll-description">${rollText()}</div>
+      <div class="roll-title">${title}</div>
+      <div class="roll-description">${description}</div>
     </div>
     <button class="dice-sound-toggle" data-action="toggle-sound" type="button" ${rolling ? 'disabled' : ''}
       aria-label="${soundEnabled ? 'Désactiver les sons' : 'Activer les sons'}"
@@ -253,7 +370,7 @@ function renderRollPanel(): string {
 function renderGame(): string {
   if (!game) return renderHome();
   const currentName = COLOR_NAMES[game.current];
-  const canRoll = game.phase === 'roll' && !rolling && !moving && !awaitingContinuation && !isComputerTurn();
+  const turnPlayerType = isComputerTurn() ? 'BOT' : 'HUMAIN';
   const continuationPrompt = awaitingContinuation && game.winner
     ? `<div class="winner-notice">${COLOR_NAMES[game.winner]} a fait arriver ses quatre pions.</div>
        <div class="continue-choice-row">
@@ -267,19 +384,18 @@ function renderGame(): string {
 
   return `<div class="app-shell game-page${rolling ? ' is-rolling' : ''}${isComputerTurn() ? ' is-computer-turn' : ' is-human-turn'}">
     <header class="game-header">
-      <div class="turn-label" style="${colorStyle(game.current)}" aria-live="polite" aria-atomic="true">
-        <span class="turn-color-dot" aria-hidden="true"></span>
-        <span>Tour de ${currentName}</span>
-        <span class="turn-player-type">${isComputerTurn() ? 'BOT' : 'HUMAIN'}</span>
-      </div>
       <button class="settings-pill" data-action="settings" ${rolling || moving ? 'disabled' : ''}>Réglages</button>
       <button class="quit-pill" data-action="quit" ${rolling || moving ? 'disabled' : ''}>Quitter</button>
     </header>
     ${renderBoard(game, isComputerTurn() ? [] : legalMoves(game))}
+    <div class="game-middle">
+      <div class="turn-label" style="${colorStyle(game.current)}" aria-live="polite" aria-atomic="true">
+        <span class="turn-color-dot" aria-hidden="true"></span>
+        <span>Tour de ${currentName}</span>
+        <span class="turn-player-type">${turnPlayerType}</span>
+      </div>
+    </div>
     ${renderRollPanel()}
-    <button class="roll-button" data-action="roll" ${canRoll ? '' : 'disabled'}>
-      ${rolling ? 'Le dé roule…' : moving ? 'Le pion avance…' : isComputerTurn() ? 'Tour de l’ordinateur' : 'Secouer le tube'}
-    </button>
     ${saveNotice ? `<p class="storage-notice game-storage-notice" role="status">${escapeHtml(saveNotice)}</p>` : ''}
     ${continuationPrompt}
     ${stopButton}
@@ -373,34 +489,41 @@ function render(): void {
     ? renderHome()
     : screen === 'setup'
       ? renderSetup()
+      : screen === 'starter'
+        ? renderStarter()
       : screen === 'game'
         ? renderGame()
         : screen === 'rules'
           ? renderRules()
           : screen === 'settings'
             ? renderSettings()
+            : screen === 'privacy'
+              ? renderPrivacy()
             : renderVictory();
 
-  if (screen === 'game' && game) {
+  const isStarterScreen = screen === 'starter' && starterDraw !== null;
+  if (isStarterScreen || (screen === 'game' && game)) {
     const root = app.querySelector<HTMLElement>('.dice-control');
     if (!root) throw new Error('Zone de lancer du dé introuvable.');
     diceComponent = new DiceComponent(root, diceEngine, {
-      initialResult: lastDie,
+      initialResult: isStarterScreen ? starterDieValue : lastDie,
       soundEnabled,
       animationsEnabled: animationsAllowed(),
-      canRoll: (automatic) => Boolean(
-          game &&
-          screen === 'game' &&
-          game.phase === 'roll' &&
-          !rolling &&
-          !moving &&
-          !awaitingContinuation &&
-          (automatic || !isComputerTurn()),
-      ),
-      onRollStart: () => setRollingUi(true),
-      onResult: applyDiceResult,
+      canRoll: (automatic) => isStarterScreen
+        ? screen === 'starter' && !rolling && activeStarterColor() !== null
+        : Boolean(
+            game &&
+            screen === 'game' &&
+            game.phase === 'roll' &&
+            !rolling &&
+            !moving &&
+            !awaitingContinuation &&
+            (automatic || !isComputerTurn()),
+          ),
+      onRollStart: () => isStarterScreen ? setStarterRollingUi(true) : setRollingUi(true),
+      onResult: (value) => isStarterScreen ? finishStarterRoll(value) : applyDiceResult(value),
     });
-    scheduleComputerTurn();
+    if (!isStarterScreen) scheduleComputerTurn();
   }
 }
 
@@ -478,7 +601,11 @@ function resumeGame(): void {
   humanColors = [...result.value.humanColors];
   selectedColors = [...game.players];
   lastDie = result.value.lastDie;
-  lastMessage = result.value.message;
+  lastMessage = lastDie === null
+    ? `${COLOR_NAMES[game.current]} commence. Touchez le dé pour jouer.`
+    : result.value.message;
+  starterDraw = null;
+  starterDieValue = null;
   awaitingContinuation = result.value.awaitingContinuation;
   rolling = false;
   moving = false;
@@ -490,26 +617,36 @@ function resumeGame(): void {
   render();
 }
 
-function startGame(): void {
+function startStarterDraw(): void {
   if (selectedColors.length < 2 || selectedColors.length > 4) return;
   if (gameMode === 'computer' && !selectedColors.some((color) => humanColors.includes(color))) return;
   if (gameMode === 'local') humanColors = [...selectedColors];
   cancelComputerTurn();
-  const draw = pickStarter(selectedColors);
-  game = createGame(selectedColors, { continueAfterWin: true }, draw.starter);
-  screen = 'game';
+  game = null;
+  starterDraw = createStarterDraw(selectedColors);
+  starterDieValue = null;
+  screen = 'starter';
   lastDie = null;
+  lastMessage = '';
   rolling = false;
   moving = false;
   awaitingContinuation = false;
-  const rounds = draw.rounds.map((round, index) => {
-    const results = TURN_ORDER
-      .filter((color) => round[color] !== undefined)
-      .map((color) => `${COLOR_NAMES[color]} ${round[color]}`)
-      .join(' · ');
-    return draw.rounds.length > 1 ? `Tirage ${index + 1} : ${results}` : results;
-  }).join(' / ');
-  lastMessage = `${rounds}. ${COLOR_NAMES[draw.starter]} commence.`;
+  render();
+}
+
+function beginGameAfterStarterDraw(): void {
+  const firstPlayer = starterDraw?.winner;
+  if (!firstPlayer || !selectedColors.includes(firstPlayer)) return;
+  cancelComputerTurn();
+  game = createGame(selectedColors, { continueAfterWin: true }, firstPlayer);
+  starterDraw = null;
+  starterDieValue = null;
+  screen = 'game';
+  lastDie = null;
+  lastMessage = `${COLOR_NAMES[firstPlayer]} commence. Touchez le dé pour jouer son premier tour.`;
+  rolling = false;
+  moving = false;
+  awaitingContinuation = false;
   render();
 }
 
@@ -589,18 +726,42 @@ function animatePawn(
   const endY = destination.top + destination.height / 2;
   if (route.length === 0 && Math.hypot(startX - endX, startY - endY) < 1) return null;
 
-  const keyframes: Keyframe[] = [
-    { transform: `translate(${startX - endX}px, ${startY - endY}px)` },
-  ];
+  const points = [{ x: startX, y: startY }];
   for (const cell of route) {
     const point = cellCenter(cell);
-    if (point) keyframes.push({ transform: `translate(${point.x - endX}px, ${point.y - endY}px)` });
+    if (point) points.push(point);
   }
-  keyframes.push({ transform: 'translate(0px, 0px)' });
+  points.push({ x: endX, y: endY });
+
+  const grid = app.querySelector<HTMLDivElement>('.board-grid');
+  const lift = grid ? Math.max(3, Math.min(7, grid.getBoundingClientRect().height / 15 * 0.35)) : 5;
+  const keyframes: Keyframe[] = [{
+    transform: `translate(${points[0].x - endX}px, ${points[0].y - endY}px)`,
+    offset: 0,
+  }];
+  const segments = points.length - 1;
+  for (let index = 0; index < segments; index += 1) {
+    const from = points[index];
+    const to = points[index + 1];
+    const middleOffset = (index + 0.5) / segments;
+    const endOffset = (index + 1) / segments;
+    keyframes.push(
+      {
+        transform: `translate(${(from.x + to.x) / 2 - endX}px, ${(from.y + to.y) / 2 - endY - lift}px) scale(1.12)`,
+        offset: middleOffset,
+        easing: 'ease-out',
+      },
+      {
+        transform: `translate(${to.x - endX}px, ${to.y - endY}px) scale(1)`,
+        offset: endOffset,
+        easing: 'ease-in',
+      },
+    );
+  }
 
   return pawn.animate(keyframes, {
-    duration: Math.min(750, 130 + Math.max(1, steps) * 65),
-    easing: 'linear',
+    duration: Math.min(1_250, 220 + Math.max(1, steps) * 115),
+    easing: 'ease-in-out',
   });
 }
 
@@ -650,22 +811,54 @@ function setRollingUi(value: boolean): void {
   if (value) app.querySelector('.dice-control')?.classList.remove('is-six');
   const title = app.querySelector<HTMLElement>('.roll-title');
   const description = app.querySelector<HTMLElement>('.roll-description');
-  const button = app.querySelector<HTMLButtonElement>('.roll-button');
   const soundButton = app.querySelector<HTMLButtonElement>('.dice-sound-toggle');
   const quitButton = app.querySelector<HTMLButtonElement>('.quit-pill');
   if (title) title.textContent = rollTitle();
-  if (description) description.textContent = value ? 'Secoue, puis laisse retomber.' : rollText();
+  if (description) description.textContent = value ? 'Le dé tourne…' : rollText();
   if (soundButton) soundButton.disabled = value;
   if (quitButton) quitButton.disabled = value || moving;
-  if (button) {
-    button.disabled = value || moving || awaitingContinuation || game?.phase !== 'roll' || isComputerTurn();
-    button.textContent = value ? 'Le dé roule…' : isComputerTurn() ? 'Tour de l’ordinateur' : 'Secouer le tube';
-  }
+}
+
+function setStarterRollingUi(value: boolean): void {
+  if (!app) return;
+  rolling = value;
+  const starterPage = app.querySelector<HTMLElement>('.starter-page');
+  if (!starterPage) return;
+
+  starterPage.classList.toggle('is-rolling', value);
+  if (value) app.querySelector('.dice-control')?.classList.remove('is-six');
+  const title = app.querySelector<HTMLElement>('.roll-title');
+  const description = app.querySelector<HTMLElement>('.roll-description');
+  const soundButton = app.querySelector<HTMLButtonElement>('.dice-sound-toggle');
+  const backButton = app.querySelector<HTMLButtonElement>('[data-action="back-to-setup"]');
+  const activeColor = activeStarterColor();
+  if (title) title.textContent = value
+    ? 'Le dé tourne…'
+    : starterDraw?.winner
+      ? 'Tirage terminé'
+      : `Lancer pour ${activeColor ? COLOR_NAMES[activeColor] : 'le joueur suivant'}`;
+  if (description) description.textContent = value
+    ? `Résultat en cours pour ${activeColor ? COLOR_NAMES[activeColor] : 'le joueur'}.`
+    : starterDraw?.winner
+      ? 'Touchez « Commencer la partie » pour jouer.'
+      : `Touchez le dé pour lancer pour ${activeColor ? COLOR_NAMES[activeColor] : 'la couleur indiquée'}.`;
+  if (soundButton) soundButton.disabled = value;
+  if (backButton) backButton.disabled = value;
 }
 
 function handleRoll(): void {
   if (!game || isComputerTurn() || game.phase !== 'roll' || rolling || moving || awaitingContinuation) return;
   diceComponent?.startRoll();
+}
+
+function finishStarterRoll(value: number): void {
+  if (screen !== 'starter' || !starterDraw || !rolling) return;
+  const color = activeStarterColor();
+  if (!color) throw new Error('Aucune couleur n’attend un lancer.');
+  starterDraw = recordStarterRoll(starterDraw, color, value);
+  starterDieValue = value;
+  rolling = false;
+  render();
 }
 
 function applyDiceResult(value: number): void {
@@ -779,6 +972,8 @@ function handleAction(action: string): void {
       cancelComputerTurn();
       screen = 'home';
       game = null;
+      starterDraw = null;
+      starterDieValue = null;
       lastDie = null;
       lastMessage = '';
       rolling = false;
@@ -788,6 +983,10 @@ function handleAction(action: string): void {
     case 'rules':
       openRules();
       return;
+    case 'privacy-policy':
+      previousScreen = screen;
+      screen = 'privacy';
+      break;
     case 'back':
       screen = previousScreen;
       break;
@@ -795,8 +994,19 @@ function handleAction(action: string): void {
       resumeGame();
       return;
     case 'start-game':
+      startStarterDraw();
+      return;
+    case 'begin-game':
+      beginGameAfterStarterDraw();
+      return;
+    case 'back-to-setup':
+      if (rolling) return;
+      starterDraw = null;
+      starterDieValue = null;
+      screen = 'setup';
+      break;
     case 'replay':
-      startGame();
+      startStarterDraw();
       return;
     case 'roll':
       void handleRoll();
@@ -833,6 +1043,38 @@ function handleAction(action: string): void {
       return;
   }
   render();
+}
+
+function handleSystemBack(): void {
+  if (rolling || moving) return;
+  if (screen === 'home') {
+    void CapacitorApp.exitApp().catch((error: unknown) => {
+      console.error('Impossible de fermer LUDO IVOIRE.', error);
+    });
+    return;
+  }
+  if (screen === 'setup') {
+    handleAction('home');
+    return;
+  }
+  if (screen === 'starter') {
+    handleAction('back-to-setup');
+    return;
+  }
+  if (screen === 'game' || screen === 'victory') {
+    handleAction(screen === 'game' ? 'quit' : 'home');
+    return;
+  }
+  handleAction('back');
+}
+
+async function registerAndroidBackButton(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await CapacitorApp.addListener('backButton', handleSystemBack);
+  } catch (error) {
+    console.error('Impossible d’activer le bouton Retour Android.', error);
+  }
 }
 
 app.addEventListener('click', (event) => {
@@ -886,3 +1128,4 @@ app.addEventListener('keydown', (event) => {
 });
 
 render();
+void registerAndroidBackButton();

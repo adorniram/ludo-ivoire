@@ -5,9 +5,10 @@
 Le projet Android Capacitor est préparé et conserve l’interface et le moteur TypeScript existants.
 L’application est verrouillée en mode portrait et utilise l’identifiant `ci.ludoivoire.app`.
 
-L’APK debug a été compilé, installé et essayé sur un téléphone Android physique (1080 × 2340) :
-ouverture, configuration, tour de l’ordinateur, lancer tactile, quitter et reprendre la partie ont
-été vérifiés. Il s’agit d’un APK de test, pas d’une version signée pour diffusion.
+Une version debug précédente a été installée et essayée sur un téléphone Android physique
+(1080 × 2340) : ouverture, configuration, tour de l’ordinateur, lancer tactile, quitter et reprendre
+la partie ont été vérifiés. La version actuelle compile aussi, mais son installation physique reste à
+confirmer après reconnexion stable du téléphone. Un APK debug sert aux essais, pas à la diffusion.
 
 ## Prérequis
 
@@ -75,7 +76,7 @@ de passe hors du dépôt et dans une sauvegarde sûre.
 
 - Le jeu reste en portrait et le plateau tient à l’écran sans éléments coupés.
 - Les boutons sont utilisables au toucher et les pions sélectionnables sans zoom.
-- Le tube lance le dé, puis le résultat déclenche les règles du jeu.
+- Le dé tactile affiche le résultat qui déclenche les règles du jeu.
 - Les réglages de son et d’animations sont conservés après fermeture/réouverture.
 - Une partie inachevée peut être reprise; une partie terminée ne propose pas de reprise.
 - La partie reste sauvegardée après mise en arrière-plan et retour dans l’application.
@@ -84,5 +85,17 @@ de passe hors du dépôt et dans une sauvegarde sûre.
 Le parcours principal ci-dessus a été vérifié sur un appareil physique. Les essais sur d’autres
 tailles d’écran et la génération d’un APK release signé restent à effectuer.
 
-Les polices de la maquette sont chargées depuis Google Fonts lorsqu’une connexion est disponible;
-les polices système servent de remplacement hors ligne.
+Les polices Lilita One et Nunito sont intégrées à l’application; le jeu reste utilisable sans
+connexion Internet.
+
+## Préparation Google Play
+
+- L’application cible Android 16 / API 36, compile avec l’API 36 et prend en charge Android 7.0 / API 24 minimum.
+- La politique de confidentialité est dans `public\privacy-policy.html`, intégrée à l’application et accessible depuis **Réglages > Confidentialité**. Publie ce fichier sur une URL HTTPS publique et renseigne cette URL dans la fiche Play avant l’envoi.
+- Le public visé est « tous âges à partir de 5 ans ». Google Play regroupe les âges en tranches; « 5 ans et moins » inclut aussi les moins de 5 ans. Comme des enfants sont visés, vérifie que le jeu convient à ces tranches et respecte les exigences du programme Familles de Google Play.
+- Le compte Play Console est personnel et a été indiqué comme créé après le 13 novembre 2023. Google exige un test fermé avec au moins 12 testeurs inscrits en continu pendant 14 jours avant de demander l’accès à la production.
+- Aucun ancien jeu de clés d’envoi n’a été indiqué. Un AAB de production ne peut pas être signé tant qu’une nouvelle clé d’envoi n’a pas été créée et conservée en lieu sûr, hors du dépôt. Ne partage jamais la clé ni son mot de passe.
+
+La version actuelle a été vérifiée en build web et compilation Android debug. L’installation physique
+de cette version, la configuration de la clé, la création de l’AAB et la soumission Play restent à
+effectuer. Aucune publication n’est faite automatiquement.

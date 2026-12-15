@@ -31,7 +31,7 @@ export interface DiceComponentOptions {
 
 export class DiceComponent {
   private readonly sounds = new DiceSounds();
-  private readonly tube: HTMLButtonElement;
+  private readonly diceButton: HTMLButtonElement;
   private readonly cube: HTMLDivElement;
   private readonly animation: DiceAnimation;
   private readonly unsubscribe: () => void;
@@ -44,21 +44,20 @@ export class DiceComponent {
     private readonly options: DiceComponentOptions,
   ) {
     root.innerHTML = `
-      <button class="tube-button dice-tube" type="button" aria-label="Secouer le tube pour lancer le dé">
-        <span class="tube-hole"></span>
+      <button class="dice-roll-button" type="button" aria-label="Toucher pour lancer le dé">
+        <span class="dice-cube" aria-hidden="true">
+          ${FACES.map(({ side, value }) => this.renderFace(side, value)).join('')}
+        </span>
       </button>
-      <div class="dice-cube" aria-hidden="true">
-        ${FACES.map(({ side, value }) => this.renderFace(side, value)).join('')}
-      </div>
     `;
 
-    this.tube = this.requireElement<HTMLButtonElement>('.dice-tube');
+    this.diceButton = this.requireElement<HTMLButtonElement>('.dice-roll-button');
     this.cube = this.requireElement<HTMLDivElement>('.dice-cube');
-    this.animation = new DiceAnimation(this.tube, this.cube, options.animationsEnabled);
+    this.animation = new DiceAnimation(this.diceButton, this.cube, options.animationsEnabled);
     this.sounds.setEnabled(options.soundEnabled);
-    if (options.initialResult !== null) this.setFrontFace(options.initialResult);
+    this.setFrontFace(options.initialResult ?? 1);
     this.animation.setInitialResult(options.initialResult);
-    this.tube.addEventListener('click', this.onTubeClick);
+    this.diceButton.addEventListener('click', this.onDiceClick);
     this.unsubscribe = this.engine.subscribe((snapshot) => this.onStateChange(snapshot));
   }
 
@@ -76,7 +75,7 @@ export class DiceComponent {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.tube.removeEventListener('click', this.onTubeClick);
+    this.diceButton.removeEventListener('click', this.onDiceClick);
     this.unsubscribe();
     this.animation.dispose();
     this.sounds.dispose();
@@ -85,19 +84,24 @@ export class DiceComponent {
     this.root.replaceChildren();
   }
 
-  private onTubeClick = (): void => {
+  private onDiceClick = (): void => {
     this.startRoll();
   };
 
   private onStateChange(snapshot: DiceSnapshot): void {
     this.root.dataset.phase = snapshot.phase;
-    this.tube.disabled = snapshot.phase !== 'idle' || !this.options.canRoll(false);
+    const canRoll = snapshot.phase === 'idle' && this.options.canRoll(false);
+    this.diceButton.disabled = !canRoll;
+    this.diceButton.setAttribute(
+      'aria-label',
+      canRoll ? 'Toucher pour lancer le dé' : snapshot.phase === 'idle' ? 'Dé indisponible' : 'Le dé tourne',
+    );
 
     switch (snapshot.phase) {
       case 'idle':
         break;
       case 'shaking':
-        this.animation.shakeTube();
+        this.animation.prepareRoll();
         this.sounds.playShake();
         break;
       case 'rolling':
@@ -124,7 +128,6 @@ export class DiceComponent {
 
     this.rolling = false;
     this.sounds.playLanding(result === 6);
-    this.cube.setAttribute('aria-label', `Dé : ${result}`);
     this.options.onResult(result);
   }
 

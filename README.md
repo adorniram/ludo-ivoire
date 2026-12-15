@@ -13,6 +13,8 @@ npm run dev       # démarrer LUDO IVOIRE
 
 Pour préparer l’application Android Capacitor : `npm run android:sync`, puis
 `npm run android:open`. Voir [GUIDE-ANDROID.md](./GUIDE-ANDROID.md) pour construire et installer l’APK.
+Pour préparer une fiche et une publication Google Play, suivre le
+[GUIDE-GOOGLE-PLAY.md](./GUIDE-GOOGLE-PLAY.md).
 
 ## Fichiers
 
@@ -47,8 +49,9 @@ jouent automatiquement et privilégient l’arrivée, les captures et la progres
 explicitement la couleur et le type de joueur. Les rôles sont conservés dans les sauvegardes, y
 compris lors de la reprise d’une ancienne partie.
 
-Les quatre photos du plateau sont importées depuis `src/assets/photos/`. Vite les copie comme
-ressources versionnées dans le build web et l’APK; l’application n’a pas besoin de les télécharger.
+Les quatre photos du plateau sont importées depuis `src/assets/photos/`. Les polices Lilita One et
+Nunito sont également intégrées localement; le jeu, ses images et ses polices ne nécessitent pas
+de connexion réseau. Les licences des polices sont incluses sous `public/licenses/`.
 
 Le résultat du dé est tiré indépendamment avec le générateur cryptographique du navigateur : les faces
 peuvent se répéter naturellement, sans cycle forcé. L’animation révèle le même résultat que celui
@@ -58,6 +61,10 @@ La partie en cours est sauvegardée automatiquement dans le stockage local du na
 l’accueil, « Reprendre la partie » la restaure. Les réglages de son et d’animations sont également
 enregistrés sur cet appareil. Si le navigateur refuse l’accès au stockage ou si la sauvegarde est
 invalide, l’interface affiche un message au lieu de prétendre que l’enregistrement a réussi.
+Sur Android, la sauvegarde système reste autorisée et peut inclure certaines données de l’application
+selon les réglages du téléphone. La politique de confidentialité est consultable hors ligne dans
+Réglages et son fichier publiable se trouve dans
+[public/privacy-policy.html](./public/privacy-policy.html).
 
 ## Règles implémentées et choix retenus
 

@@ -1,33 +1,36 @@
 .dice-control {
   position: relative;
-  width: 64px;
-  height: 84px;
-  flex: 0 0 64px;
-  perspective: 520px;
+  width: 72px;
+  height: 72px;
+  flex: 0 0 72px;
+  perspective: 600px;
 }
 
-.dice-control .dice-tube {
+.dice-control .dice-roll-button {
   position: absolute;
-  z-index: 2;
-  top: 0;
-  left: 0;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 16px;
+  padding: 0;
+  background: #f3f1e9;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.dice-control .dice-tube:disabled {
+.dice-control .dice-roll-button:disabled {
   cursor: wait;
+  opacity: .8;
 }
 
 .dice-control .dice-cube {
   position: absolute;
-  z-index: 3;
-  top: 17px;
-  left: 23px;
+  top: 50%;
+  left: 50%;
   width: 42px;
   height: 42px;
-  opacity: 0;
-  transform: translate(-50%, 44px) scale(0.68);
+  transform: translate(-50%, -50%);
   transform-style: preserve-3d;
   will-change: transform, opacity;
 }
@@ -89,9 +92,19 @@
   border-color: #b47700;
 }
 
-.dice-control[data-phase='shaking'] .dice-tube,
-.dice-control[data-phase='rolling'] .dice-tube {
-  z-index: 1;
+.dice-control .dice-roll-button:focus-visible {
+  outline: 3px solid #f0ad28;
+  outline-offset: 3px;
+}
+
+.dice-control[data-phase='idle'][data-animations='true'] .dice-roll-button:not(:disabled) {
+  cursor: pointer;
+  animation: dice-ready 1.6s ease-in-out infinite;
+}
+
+.dice-control[data-phase='rolling'] .dice-roll-button,
+.dice-control[data-phase='settling'] .dice-roll-button {
+  background: #fff3cf;
 }
 
 .dice-sound-toggle {
@@ -115,7 +128,7 @@
 }
 
 .dice-sound-toggle:focus-visible,
-.dice-tube:focus-visible {
+.dice-roll-button:focus-visible {
   outline: 3px solid #f0ad28;
   outline-offset: 3px;
 }
@@ -133,4 +146,8 @@
   .dice-control .dice-cube {
     will-change: auto;
   }
+}
+
+@keyframes dice-ready {
+  50% { box-shadow: 0 0 0 4px rgb(240 173 40 / 20%); }
 }

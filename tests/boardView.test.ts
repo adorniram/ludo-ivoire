@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame } from '../src/engine';
+import { createGame, type GameState } from '../src/engine';
 import { renderBoard } from '../src/ui/boardView';
 
 describe('affichage du plateau', () => {
@@ -27,25 +27,17 @@ describe('affichage du plateau', () => {
     }
   });
 
-  it('place les flèches sur les cases des bras et les diagonales vers le centre', () => {
+  it('ne garde que les flèches d’entrée des couloirs et celles du centre', () => {
     const board = renderBoard(createGame(['blue', 'yellow', 'green', 'red']), []);
     const armArrows = Array.from(board.matchAll(
       /<div class="board-cell[^"]*" style="grid-area:(\d+)\/(\d+);[^"]*">\s*<svg class="direction-arrow"[^>]+rotate\((\d+)deg\)/g,
     )).map(([, row, col, rotation]) => `${Number(row) - 1},${Number(col) - 1}:${rotation}`);
 
     expect(armArrows).toEqual([
-      '6,2:0',
-      '6,3:0',
-      '7,0:0',
+      '1,7:90',
       '7,1:0',
       '7,13:180',
-      '7,14:180',
-      '8,11:180',
-      '8,12:180',
-      '10,6:270',
-      '12,6:270',
       '13,7:270',
-      '14,7:270',
     ]);
 
     const diagonal = board.match(/<div class="diagonal-arrows"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '';
@@ -60,11 +52,45 @@ describe('affichage du plateau', () => {
   it('centre le carré 3 × 3 sur la grille', () => {
     const board = renderBoard(createGame(['blue', 'yellow', 'green', 'red']), []);
     expect(board).toContain('class="center-square" style="grid-area:7/7/span 3/span 3"');
+    expect(board).toContain('class="center-cross center-cross-v"');
+    expect(board).toContain('class="center-cross center-cross-h"');
+    expect(board).not.toContain('center-flag');
   });
 
   it('marque visuellement la zone du joueur dont c’est le tour', () => {
     const board = renderBoard(createGame(['blue', 'yellow'], {}, 'yellow'), []);
     expect(board).toContain('class="home-zone home-yellow is-current"');
     expect(board).toContain('class="home-zone home-blue"');
+  });
+
+  it('regroupe les pions qui partagent une case sans les fusionner', () => {
+    const game = createGame(['blue', 'yellow']);
+    const stacked: GameState = {
+      ...game,
+      pawns: game.pawns.map((pawn) =>
+        pawn.color === 'blue' ? { ...pawn, state: 'track', progress: 0 } : pawn,
+      ),
+    };
+    const board = renderBoard(stacked, []);
+
+    expect(board).toContain('class="track-pawn-stack stack-count-4"');
+    expect(board).toContain('aria-label="4 pions sur la même case"');
+    expect(board.match(/class="home-pawn track-pawn"/g)).toHaveLength(4);
+  });
+
+  it('limite à quatre colonnes la réserve qui contient aussi des pions capturés', () => {
+    const game = createGame(['blue', 'yellow', 'green', 'red']);
+    const withCaptives: GameState = {
+      ...game,
+      pawns: game.pawns.map((pawn) =>
+        pawn.color === 'blue'
+          ? pawn
+          : { ...pawn, state: 'prison', progress: -1, heldBy: 'blue' },
+      ),
+    };
+    const board = renderBoard(withCaptives, []);
+    const blueTray = board.match(/<div class="home-pawn-tray" style="--tray-columns:4">([\s\S]*?)<\/div>/);
+
+    expect(blueTray?.[1].match(/data-pawn-id=/g)).toHaveLength(16);
   });
 });

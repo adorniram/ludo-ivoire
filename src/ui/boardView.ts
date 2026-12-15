@@ -30,18 +30,10 @@ const PHOTO_SLOTS: Record<Color, { src: string; alt: string }> = {
   red: { src: redCocoaPhoto, alt: 'Cabosses de cacao ouvertes' },
 };
 const ARROWS: Record<string, number> = {
-  '6,2': 0,
-  '6,3': 0,
-  '7,0': 0,
+  '1,7': 90,
   '7,1': 0,
   '7,13': 180,
-  '7,14': 180,
-  '8,11': 180,
-  '8,12': 180,
-  '10,6': 270,
-  '12,6': 270,
   '13,7': 270,
-  '14,7': 270,
 };
 function arrowMarkup(rotation: number): string {
   return `<svg class="direction-arrow" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${rotation}deg)">
@@ -65,13 +57,14 @@ function homePieces(state: GameState, color: Color, legal: Set<string>): string 
     (pawn.state === 'prison' && pawn.heldBy === color),
   );
   const tray = pieces.map((pawn) => pawnButton(pawn, legal.has(pawn.id))).join('');
+  const trayColumns = Math.max(1, Math.min(pieces.length, 4));
   const photo = PHOTO_SLOTS[color];
   return `<div class="home-zone home-${color}${state.current === color ? ' is-current' : ''}" style="grid-area:${HOME_AREAS[color]};--zone:${COLORS[color]}">
       <div class="photo-slot"><img src="${photo.src}" alt="${photo.alt}"></div>
     </div>
     <div class="home-overlay" style="grid-area:${HOME_AREAS[color]}" aria-label="Pions dans la zone ${NAMES[color]}">
       <span class="ivory-flag" aria-label="Drapeau ivoirien"></span>
-      <div class="home-pawn-tray">${tray}</div>
+      <div class="home-pawn-tray" style="--tray-columns:${trayColumns}">${tray}</div>
     </div>`;
 }
 
@@ -114,7 +107,8 @@ function trackPawns(state: GameState, legal: Set<string>): string {
   return Array.from(stacks.entries()).map(([key, pawns]) => {
     const [row, col] = key.split(',').map(Number);
     const buttons = pawns.map((pawn) => pawnButton(pawn, legal.has(pawn.id), 'track-pawn')).join('');
-    return `<div class="track-pawn-stack" style="grid-area:${row + 1}/${col + 1}">${buttons}</div>`;
+    return `<div class="track-pawn-stack stack-count-${pawns.length}" style="grid-area:${row + 1}/${col + 1}"
+      role="group" aria-label="${pawns.length} pion${pawns.length === 1 ? '' : 's'} sur la même case">${buttons}</div>`;
   }).join('');
 }
 

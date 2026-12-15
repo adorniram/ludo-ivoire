@@ -7,26 +7,25 @@ export class DiceAnimation {
   private disposed = false;
 
   constructor(
-    private readonly tube: HTMLButtonElement,
+    private readonly diceButton: HTMLButtonElement,
     private readonly cube: HTMLDivElement,
     private readonly animationsEnabled = true,
   ) {}
 
-  shakeTube(): void {
+  prepareRoll(): void {
     if (this.disposed) return;
     this.motion?.cancel();
-    this.cube.style.opacity = '0';
-    this.cube.style.transform = 'translate(-50%, 44px) scale(.68)';
+    this.cube.style.opacity = '1';
+    this.cube.style.transform = 'translate(-50%, -50%)';
     if (this.prefersReducedMotion()) return;
 
-    this.tube.animate(
+    this.diceButton.animate(
       [
-        { transform: 'translateX(0px) rotate(0deg)' },
-        { transform: 'translateX(-4px) rotate(-4deg)' },
-        { transform: 'translateX(4px) rotate(4deg)' },
-        { transform: 'translateX(0px) rotate(0deg)' },
+        { transform: 'translateY(0) scale(1)' },
+        { transform: 'translateY(-5px) scale(1.06)' },
+        { transform: 'translateY(0) scale(1)' },
       ],
-      { duration: 300, easing: 'ease-in-out' },
+      { duration: 180, easing: 'ease-out' },
     );
   }
 
@@ -37,7 +36,7 @@ export class DiceAnimation {
       this.rollX = 0;
       this.rollY = 0;
       this.cube.style.opacity = '1';
-      this.cube.style.transform = 'translate(-50%, 0px)';
+      this.cube.style.transform = 'translate(-50%, -50%)';
       return;
     }
 
@@ -48,16 +47,16 @@ export class DiceAnimation {
     this.motion = this.cube.animate(
       [
         {
-          transform: 'translate(-50%, 44px) scale(.68) rotateX(0deg) rotateY(0deg)',
+          transform: 'translate(-50%, -50%) scale(.78) rotateX(0deg) rotateY(0deg)',
           opacity: 0.35,
         },
         {
-          transform: `translate(-50%, -28px) scale(1) rotateX(${this.rollX * 0.45}deg) rotateY(${this.rollY * 0.45}deg)`,
+          transform: `translate(-50%, calc(-50% - 8px)) scale(1.08) rotateX(${this.rollX * 0.45}deg) rotateY(${this.rollY * 0.45}deg)`,
           opacity: 1,
           offset: 0.3,
         },
         {
-          transform: `translate(-50%, 0px) scale(1) rotateX(${this.rollX}deg) rotateY(${this.rollY}deg)`,
+          transform: `translate(-50%, -50%) scale(1) rotateX(${this.rollX}deg) rotateY(${this.rollY}deg)`,
           opacity: 1,
         },
       ],
@@ -79,11 +78,11 @@ export class DiceAnimation {
       [
         { transform: start },
         {
-          transform: `translate(-50%, -8px) rotateX(${this.rollX + 8}deg) rotateY(${this.rollY - 6}deg)`,
+          transform: `translate(-50%, calc(-50% - 4px)) rotateX(${this.rollX + 8}deg) rotateY(${this.rollY - 6}deg)`,
           offset: 0.58,
         },
         {
-          transform: `translate(-50%, 0px) rotateX(${this.rollX}deg) rotateY(${this.rollY}deg)`,
+          transform: `translate(-50%, -50%) rotateX(${this.rollX}deg) rotateY(${this.rollY}deg)`,
         },
       ],
       { duration: 300, easing: 'cubic-bezier(.28,.75,.32,1)', fill: 'forwards' },
@@ -125,11 +124,7 @@ export class DiceAnimation {
   }
 
   setInitialResult(value: number | null): void {
-    if (value === null) {
-      this.cube.style.opacity = '0';
-      return;
-    }
-    if (!Number.isInteger(value) || value < 1 || value > 6) {
+    if (value !== null && (!Number.isInteger(value) || value < 1 || value > 6)) {
       throw new RangeError('Impossible d’afficher une face de dé invalide.');
     }
     this.cube.style.transform = this.resultTransform();
@@ -143,7 +138,7 @@ export class DiceAnimation {
   }
 
   private resultTransform(): string {
-    return 'translate(-50%, 0px) rotateX(0deg) rotateY(0deg)';
+    return 'translate(-50%, -50%) rotateX(0deg) rotateY(0deg)';
   }
 
   private prefersReducedMotion(): boolean {

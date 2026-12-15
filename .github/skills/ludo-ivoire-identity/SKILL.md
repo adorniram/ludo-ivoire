@@ -13,12 +13,15 @@ description: >
 - Le plateau comporte une grille de 15 × 15, quatre zones de départ de 6 × 6, un centre de 3 × 3, quatre bras de trois cases de large et quatre couloirs d'arrivée de cinq cases.
 - Ordre des zones : bleu en haut à gauche, jaune en haut à droite, vert en bas à droite, rouge en bas à gauche.
 - Cases blanches à contours noirs épais; couloirs et départs utilisent la couleur de leur joueur.
-- Les quatre pions de chaque couleur restent alignés sur une seule rangée dans une réserve centrée au bas de leur zone.
-- Les flèches noires ont une hampe, une pointe pleine et un empennage; les flèches des bras et les quatre flèches diagonales pointent vers le centre.
-- Le centre est un carré jaune à contour noir avec un disque en quatre quartiers : bleu en haut à gauche, jaune en haut à droite, rouge en bas à gauche et vert en bas à droite.
+- Les quatre pions de chaque couleur restent alignés dans une réserve centrée au bas de leur zone; les pions capturés partagent cet espace sans le faire déborder.
+- Les pions ronds ont un léger reflet et une ombre, tout en conservant les couleurs exactes des joueurs.
+- Ne garder que les quatre flèches d'entrée des couloirs d'arrivée et les quatre flèches diagonales centrales, toutes orientées vers le centre.
+- Le centre du plateau reste un carré jaune à contour noir avec un disque divisé en quatre quartiers : bleu en haut à gauche, jaune en haut à droite, rouge en bas à gauche et vert en bas à droite.
+- Sur la page d'accueil, l'emblème circulaire affiche le drapeau ivoirien vertical orange-blanc-vert.
 - Aucun symbole d'étoile ni aucune case protégée.
 - Le cadre décoratif est un bois rouge épais, biseauté, veiné et légèrement usé, avec un petit anneau métallique au milieu du bord inférieur.
-- Sur la photo du plateau physique, le tube blanc cylindrique est posé au sommet du bras jaune. Dans l'interface mobile de la maquette HTML, le tube interactif apparaît dans le panneau de lancer sous le plateau; conserver cette disposition pour l'application.
+- Le dé interactif est un bouton cubique placé dans le panneau sous le plateau; au toucher, il tourne sur place et affiche le résultat. Ne pas afficher de tube.
+- L'indicateur du joueur courant est centré dans l'espace entre le plateau et le panneau du dé.
 - Les photos fournies et validées sont intégrées depuis `src/assets/photos/` : équipe ivoirienne en orange (bleu), monument-tour (jaune), basilique (vert) et cabosses de cacao (rouge). Vite les incorpore aux fichiers construits et à l’APK; ne pas les charger depuis un service externe. Les afficher dans leurs cadres arrondis à bordure noire, avec le drapeau en surimpression en haut à gauche. Ne pas ajouter de logo de sponsor ou de fédération sans accord.
 - Sur petit écran, conserver les couleurs contrastées, les commandes tactiles confortables et les libellés en français.
 
@@ -43,7 +46,7 @@ Pour reproduire les écrans tels qu'ils sont dessinés dans le fichier de maquet
 ## Règles du jeu
 
 - Deux à quatre joueurs, chacun avec quatre pions d'une couleur choisie.
-- Pour déterminer le premier joueur, chacun lance le dé; le plus haut commence et les ex æquo relancent.
+- Pour déterminer le premier joueur, chaque couleur lance manuellement le dé à son tour; le plus haut commence et seules les couleurs ex æquo relancent. La partie suit ensuite le sens horaire à partir du gagnant du tirage.
 - Il faut un 6 pour sortir un pion. Un 6 donne une relance; un joueur peut sortir un pion ou déplacer un pion déjà sorti de six cases.
 - Un joueur peut déplacer un pion légal de son choix. Les cases protégées n'existent pas.
 - Atterrir exactement sur un pion adverse le capture. Le pion capturé est transféré dans la zone du capteur et détenu par lui.
