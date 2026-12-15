@@ -1,0 +1,136 @@
+.dice-control {
+  position: relative;
+  width: 64px;
+  height: 84px;
+  flex: 0 0 64px;
+  perspective: 520px;
+}
+
+.dice-control .dice-tube {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dice-control .dice-tube:disabled {
+  cursor: wait;
+}
+
+.dice-control .dice-cube {
+  position: absolute;
+  z-index: 3;
+  top: 17px;
+  left: 23px;
+  width: 42px;
+  height: 42px;
+  opacity: 0;
+  transform: translate(-50%, 44px) scale(0.68);
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+.dice-control .die-face {
+  position: absolute;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  padding: 5px;
+  border: 2px solid #111;
+  border-radius: 8px;
+  background: #fff;
+  backface-visibility: hidden;
+}
+
+.dice-control .face-front {
+  transform: translateZ(21px);
+}
+
+.dice-control .face-back {
+  transform: rotateY(180deg) translateZ(21px);
+}
+
+.dice-control .face-right {
+  transform: rotateY(90deg) translateZ(21px);
+}
+
+.dice-control .face-left {
+  transform: rotateY(-90deg) translateZ(21px);
+}
+
+.dice-control .face-top {
+  transform: rotateX(90deg) translateZ(21px);
+}
+
+.dice-control .face-bottom {
+  transform: rotateX(-90deg) translateZ(21px);
+}
+
+.dice-control .die-pip {
+  width: 5px;
+  height: 5px;
+  align-self: center;
+  justify-self: center;
+  border-radius: 50%;
+}
+
+.dice-control .die-pip.is-on {
+  background: #111;
+}
+
+.dice-control.is-six .dice-cube {
+  filter: drop-shadow(0 0 7px #f0ad28);
+}
+
+.dice-control.is-six .die-face {
+  border-color: #b47700;
+}
+
+.dice-control[data-phase='shaking'] .dice-tube,
+.dice-control[data-phase='rolling'] .dice-tube {
+  z-index: 1;
+}
+
+.dice-sound-toggle {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border: 2px solid #111;
+  border-radius: 50%;
+  padding: 0;
+  background: var(--paper);
+  color: #111;
+  cursor: pointer;
+}
+
+.dice-sound-toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.dice-sound-toggle:focus-visible,
+.dice-tube:focus-visible {
+  outline: 3px solid #f0ad28;
+  outline-offset: 3px;
+}
+
+.dice-sound-toggle[aria-pressed='false'] {
+  color: #777;
+}
+
+.dice-sound-toggle:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dice-control .dice-cube {
+    will-change: auto;
+  }
+}
